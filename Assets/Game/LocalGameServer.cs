@@ -43,6 +43,7 @@ namespace Mater
 
     public sealed class LocalGameServer : IGameServer
     {
+        public const float DodgeDuration = .2f;
         public const float Limit = 19.5f;
         public const float Reach = 3.2f;
         public const float HalfAngle = 72;
@@ -61,8 +62,22 @@ namespace Mater
         Vector3? target;
         float dash, elapsed;
 
-        public LocalGameServer()
+        readonly Bounds[] obstacles;
+        readonly float limit, runSpeed;
+        readonly System.Func<Vector3, bool> walkable;
+
+        public LocalGameServer(bool spawnEnemies = true, Bounds[] obstacles = null,
+            float limit = Limit, float runSpeed = 6, System.Func<Vector3, bool> walkable = null)
         {
+            this.limit = limit;
+            this.runSpeed = runSpeed;
+            this.walkable = walkable;
+            this.obstacles = obstacles ?? System.Array.Empty<Bounds>();
+            if (!spawnEnemies)
+            {
+                Enemies = System.Array.Empty<Enemy>();
+                return;
+            }
             var group = new List<Enemy>();
             foreach (var center in new[] { Vector3.forward * 6, Vector3.left * 13,
                                           Vector3.right * 13, Vector3.back * 13 })
@@ -82,7 +97,7 @@ namespace Mater
                 if (input.Move.sqrMagnitude > .0001f) Facing = input.Move.normalized;
                 target = null;
                 Combo = 0;
-                dash = .2f;
+                dash = DodgeDuration;
                 DodgeCooldown = .85f;
             }
 
@@ -95,14 +110,38 @@ namespace Mater
             }
         }
 
-        static Vector3 Bound(Vector3 p) => new Vector3(Mathf.Clamp(p.x, -Limit, Limit), 0,
-                                                       Mathf.Clamp(p.z, -Limit, Limit));
+        Vector3 Bound(Vector3 p) => new Vector3(Mathf.Clamp(p.x, -limit, limit), 0,
+                                                       Mathf.Clamp(p.z, -limit, limit));
+
+        // Resolve each axis separately so the player slides along static walls.
+        Vector3 MovePlayer(Vector3 next)
+        {
+            next = Bound(next);
+            const float radius = .42f;
+            foreach (var box in obstacles)
+            {
+                var min = box.min - Vector3.one * radius;
+                var max = box.max + Vector3.one * radius;
+                if (Position.z > min.z && Position.z < max.z && next.x > min.x && next.x < max.x)
+                    next.x = Position.x <= min.x ? min.x : max.x;
+                if (next.x > min.x && next.x < max.x && next.z > min.z && next.z < max.z)
+                    next.z = Position.z <= min.z ? min.z : max.z;
+            }
+            if (walkable != null && !walkable(next))
+            {
+                var slide = new Vector3(next.x, 0, Position.z);
+                if (slide == Position || !walkable(slide)) slide = new Vector3(Position.x, 0, next.z);
+                next = walkable(slide) ? slide : Position;
+            }
+            if (next == Position) target = null;
+            return next;
+        }
 
         void Tick(Intent input, float dt)
         {
             DodgeCooldown = Mathf.Max(0, DodgeCooldown - dt);
             if (Dodging)
-                Position = Bound(Position + Facing * (16 * Mathf.Min(dt, dash)));
+                Position = MovePlayer(Position + Facing * (16 * Mathf.Min(dt, dash)));
             else
             {
                 var move = target.HasValue ? target.Value - Position : input.Move;
@@ -112,8 +151,8 @@ namespace Mater
                     Combo = 1;
                     elapsed = 0;
                 }
-                float stride = (Combo > 0 ? 2f : 6f) * dt;
-                Position = Bound(Position + (target.HasValue ? Vector3.ClampMagnitude(move, stride)
+                float stride = (Combo > 0 ? 2f : runSpeed) * dt;
+                Position = MovePlayer(Position + (target.HasValue ? Vector3.ClampMagnitude(move, stride)
                     : Vector3.ClampMagnitude(move, 1) * stride));
                 if (target.HasValue && Position == target.Value) target = null;
 

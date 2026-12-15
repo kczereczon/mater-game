@@ -20,7 +20,7 @@ namespace Mater
         float hurt;
         int alive;
 
-        public void Bind(IGameServer game, Transform actor, Camera camera)
+        public void Bind(IGameServer game, Transform actor, Camera camera, Material model)
         {
             if (state != null) state.Hit -= OnHit;
             state = game;
@@ -36,7 +36,6 @@ namespace Mater
             shells = new Renderer[alive];
             tint = new MaterialPropertyBlock();
             glow = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            var model = actor.Find("Body").GetComponent<Renderer>().sharedMaterial;
             for (int i = 0; i < alive; i++)
             {
                 var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);

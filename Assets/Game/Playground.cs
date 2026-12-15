@@ -7,8 +7,27 @@ namespace Mater
     {
         public Camera view;
         public Transform actor;
+        public bool exploration;
+        public TerrainCollider landscape;
+        public float waterLevel;
+        float Limit => landscape ? landscape.terrainData.size.x * .5f - 1 : LocalGameServer.Limit;
+
+        Vector3 Ground(Vector3 point)
+        {
+            if (landscape)
+            {
+                var local = point - landscape.transform.position;
+                var data = landscape.terrainData;
+                point.y = landscape.transform.position.y +
+                    data.GetInterpolatedHeight(local.x / data.size.x, local.z / data.size.z);
+            }
+            return point;
+        }
+        public BoxCollider[] obstacles = new BoxCollider[0];
         IGameServer server;
         CombatView combat;
+        WarriorMotion warrior;
+        public Material enemyMaterial;
         InputAction move;
         float yaw;
         float pitch = 38;
@@ -20,17 +39,25 @@ namespace Mater
 
         void Awake()
         {
+            warrior = actor.GetComponentInChildren<WarriorMotion>();
             move = InputSystem.actions.FindAction("Player/Move", true);
-            combat = gameObject.AddComponent<CombatView>();
+            if (exploration)
+                orbit.y = pitch = 18;
+            else
+                combat = gameObject.AddComponent<CombatView>();
             ResetFight();
             UpdateCamera();
         }
 
         void ResetFight()
         {
-            server = new LocalGameServer();
-            combat.Bind(server, actor, view);
-            actor.SetPositionAndRotation(server.Position, Quaternion.identity);
+            var bounds = System.Array.ConvertAll(obstacles, box => box.bounds);
+            server = landscape
+                ? new LocalGameServer(false, bounds, Limit, 5, p => Ground(p).y >= waterLevel)
+                : new LocalGameServer(!exploration, bounds);
+            if (combat != null) combat.Bind(server, actor, view, enemyMaterial);
+            if (warrior != null) warrior.Bind(server);
+            actor.SetPositionAndRotation(Ground(server.Position), Quaternion.identity);
         }
 
         public static Vector3 RelativeMove(Vector2 axes, float yaw)
@@ -96,7 +123,12 @@ namespace Mater
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && !dragging)
             {
                 var ray = view.ScreenPointToRay(mouse.position.ReadValue());
-                if (new Plane(Vector3.up, 0).Raycast(ray, out float depth))
+                if (landscape)
+                {
+                    if (landscape.Raycast(ray, out var hit, view.farClipPlane))
+                        destination = new Vector3(hit.point.x, 0, hit.point.z);
+                }
+                else if (new Plane(Vector3.up, 0).Raycast(ray, out float depth))
                 {
                     var point = ray.GetPoint(depth);
                     if (Mathf.Max(Mathf.Abs(point.x), Mathf.Abs(point.z)) <= LocalGameServer.Limit)
@@ -109,19 +141,25 @@ namespace Mater
             if (keys?.rKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true)
                 ResetFight();
 
-            bool attack = keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true;
+            bool attack = !exploration && (keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true);
             bool dodge = keys?.leftShiftKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true;
             server.Step(new Intent(direction, destination, attack, dodge), Time.deltaTime);
-            actor.SetPositionAndRotation(server.Position, Quaternion.LookRotation(server.Facing));
-            combat.Render();
+            if (warrior != null && Time.deltaTime > 0)
+                warrior.Render(Vector3.Distance(actor.position, Ground(server.Position)) / Time.deltaTime, Time.deltaTime);
+            actor.SetPositionAndRotation(Ground(server.Position), Quaternion.LookRotation(server.Facing));
+            if (combat != null) combat.Render();
             UpdateCamera();
         }
 
         void UpdateCamera()
         {
             var rotation = Quaternion.Euler(pitch, yaw, 0);
-            view.transform.SetPositionAndRotation(actor.position + Vector3.up -
-                rotation * Vector3.forward * distance, rotation);
+            var focus = actor.position + Vector3.up;
+            var back = rotation * Vector3.back;
+            float radius = distance;
+            if (landscape && Physics.SphereCast(focus, .24f, back, out var hit, distance))
+                radius = Mathf.Max(.5f, hit.distance - .1f);
+            view.transform.SetPositionAndRotation(focus + back * radius, rotation);
         }
     }
 }
