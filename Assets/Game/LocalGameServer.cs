@@ -1,0 +1,189 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Mater
+{
+    public readonly struct Intent
+    {
+        public readonly Vector3 Move;
+        public readonly Vector3? Destination;
+        public readonly bool Attack, Dodge;
+        public Intent(Vector3 move, Vector3? destination = null, bool attack = false, bool dodge = false)
+        {
+            Move = move;
+            Destination = destination;
+            Attack = attack;
+            Dodge = dodge;
+        }
+    }
+
+    public sealed class Enemy
+    {
+        public const int MaxHealth = 100;
+        public Vector3 Position { get; internal set; }
+        public int Health { get; internal set; } = MaxHealth;
+        public bool Alert { get; internal set; }
+        public float Windup { get; internal set; }
+        internal float cooldown;
+    }
+
+    public interface IGameServer
+    {
+        Vector3 Position { get; }
+        Vector3 Facing { get; }
+        int Health { get; }
+        int Combo { get; }
+        float Swing { get; }
+        bool Dodging { get; }
+        float DodgeCooldown { get; }
+        IReadOnlyList<Enemy> Enemies { get; }
+        event System.Action<int,int> Hit; // Target index (-1 for player), damage.
+        void Step(Intent input, float seconds);
+    }
+
+    public sealed class LocalGameServer : IGameServer
+    {
+        public const float Limit = 19.5f;
+        public const float Reach = 3.2f;
+        public const float HalfAngle = 72;
+        public const int MaxHealth = 150;
+        static readonly float[] Durations = { .34f, .32f, .36f, .56f };
+        static readonly int[] Damage = { 20, 22, 24, 40 };
+        public Vector3 Position { get; private set; }
+        public Vector3 Facing { get; private set; } = Vector3.forward;
+        public int Health { get; private set; } = MaxHealth;
+        public int Combo { get; private set; }
+        public float Swing => Combo == 0 ? 0 : elapsed / Durations[Combo - 1];
+        public bool Dodging => dash > 0;
+        public float DodgeCooldown { get; private set; }
+        public IReadOnlyList<Enemy> Enemies { get; }
+        public event System.Action<int,int> Hit;
+        Vector3? target;
+        float dash, elapsed;
+
+        public LocalGameServer()
+        {
+            var group = new List<Enemy>();
+            foreach (var center in new[] { Vector3.forward * 6, Vector3.left * 13,
+                                          Vector3.right * 13, Vector3.back * 13 })
+                for (int i = -2; i <= 2; i++)
+                    group.Add(new Enemy { Position = center + Quaternion.Euler(0, 90, 0)
+                        * center.normalized * (1.3f * i) + center.normalized * Mathf.Abs(i) * .5f });
+            Enemies = group;
+        }
+
+        public void Step(Intent input, float seconds)
+        {
+            if (Health == 0 || seconds <= 0) return;
+            if (input.Destination.HasValue) target = Bound(input.Destination.Value);
+            if (input.Move.sqrMagnitude > .0001f) target = null;
+            if (input.Dodge && DodgeCooldown <= 0)
+            {
+                if (input.Move.sqrMagnitude > .0001f) Facing = input.Move.normalized;
+                target = null;
+                Combo = 0;
+                dash = .2f;
+                DodgeCooldown = .85f;
+            }
+
+            // Subdivide long frames so the strike and dodge windows are preserved.
+            while (seconds > 0 && Health > 0)
+            {
+                float dt = Mathf.Min(seconds, 1f / 60);
+                Tick(input, dt);
+                seconds -= dt;
+            }
+        }
+
+        static Vector3 Bound(Vector3 p) => new Vector3(Mathf.Clamp(p.x, -Limit, Limit), 0,
+                                                       Mathf.Clamp(p.z, -Limit, Limit));
+
+        void Tick(Intent input, float dt)
+        {
+            DodgeCooldown = Mathf.Max(0, DodgeCooldown - dt);
+            if (Dodging)
+                Position = Bound(Position + Facing * (16 * Mathf.Min(dt, dash)));
+            else
+            {
+                var move = target.HasValue ? target.Value - Position : input.Move;
+                if (Combo == 0 && move.sqrMagnitude > .0001f) Facing = move.normalized;
+                if (Combo == 0 && input.Attack)
+                {
+                    Combo = 1;
+                    elapsed = 0;
+                }
+                float stride = (Combo > 0 ? 2f : 6f) * dt;
+                Position = Bound(Position + (target.HasValue ? Vector3.ClampMagnitude(move, stride)
+                    : Vector3.ClampMagnitude(move, 1) * stride));
+                if (target.HasValue && Position == target.Value) target = null;
+
+                if (Combo > 0)
+                {
+                    float duration = Durations[Combo - 1];
+                    float impact = duration * .36f;
+                    // One crossing per swing, regardless of render frame rate.
+                    if (elapsed < impact && elapsed + dt >= impact) Strike();
+                    elapsed += dt;
+                    if (elapsed >= duration)
+                    {
+                        elapsed -= duration;
+                        Combo = input.Attack ? Combo % 4 + 1 : 0;
+                        if (move.sqrMagnitude > .0001f) Facing = move.normalized;
+                    }
+                }
+            }
+
+            for (int i = 0; i < Enemies.Count && Health > 0; i++)
+                if (Enemies[i].Health > 0) Chase(i, dt);
+            dash = Mathf.Max(0, dash - dt);
+        }
+
+        void Strike()
+        {
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                var enemy = Enemies[i];
+                var offset = enemy.Position - Position;
+                if (enemy.Health == 0 || offset.sqrMagnitude > Reach * Reach ||
+                    Vector3.Dot(Facing, offset.normalized) < Mathf.Cos(HalfAngle * Mathf.Deg2Rad)) continue;
+                int damage = Mathf.Min(enemy.Health, Damage[Combo - 1]);
+                enemy.Health -= damage;
+                Hit?.Invoke(i, damage);
+            }
+        }
+
+        void Chase(int index, float dt)
+        {
+            var enemy = Enemies[index];
+            var delta = Position - enemy.Position;
+            float distance = delta.magnitude;
+            enemy.Alert = distance < (enemy.Alert ? 11 : 7.5f);
+            enemy.cooldown -= dt;
+            if (enemy.Windup > 0)
+            {
+                enemy.Windup -= dt;
+                if (enemy.Windup <= 0 && distance < 2 && !Dodging)
+                {
+                    int damage = Mathf.Min(Health, 5);
+                    Health -= damage;
+                    Hit?.Invoke(-1, damage);
+                }
+                return;
+            }
+            if (!enemy.Alert) return;
+            if (distance < 1.65f && enemy.cooldown <= 0)
+            {
+                enemy.Windup = .45f;
+                enemy.cooldown = 2;
+            }
+            var velocity = delta.normalized * Mathf.Clamp((distance - 1.3f) * 5, -3, 2.6f);
+            foreach (var other in Enemies)
+            {
+                if (other == enemy || other.Health == 0) continue;
+                var gap = enemy.Position - other.Position;
+                if (gap.sqrMagnitude < 1) velocity += gap.normalized * ((1 - gap.magnitude) * 9);
+            }
+            enemy.Position = Bound(enemy.Position + velocity * dt);
+        }
+    }
+}
