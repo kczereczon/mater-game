@@ -1,0 +1,637 @@
+{
+  "schemaVersion": 1,
+  "variants": [
+    {
+      "id": "fox",
+      "prefab": "hostile-red-fox",
+      "biome": "meadow",
+      "hp": 70,
+      "scale": [
+        0.86,
+        1.05
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#E8C9A6",
+        "#C7D3D7"
+      ],
+      "companions": [
+        "fox",
+        "boar"
+      ]
+    },
+    {
+      "id": "boar",
+      "prefab": "wild-boar",
+      "biome": "meadow",
+      "hp": 110,
+      "scale": [
+        0.9,
+        1.2
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#927157",
+        "#C2A17A"
+      ],
+      "companions": [
+        "boar",
+        "fox"
+      ]
+    },
+    {
+      "id": "wolf",
+      "prefab": "hostile-forest-wolf",
+      "biome": "forest",
+      "hp": 105,
+      "scale": [
+        0.92,
+        1.12
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#A6A9A7",
+        "#706C68"
+      ],
+      "companions": [
+        "wolf",
+        "lynx"
+      ]
+    },
+    {
+      "id": "lynx",
+      "prefab": "hostile-eurasian-lynx",
+      "biome": "forest",
+      "hp": 130,
+      "scale": [
+        0.9,
+        1.17
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#C7AC7D",
+        "#92918B"
+      ],
+      "companions": [
+        "lynx",
+        "wolf"
+      ]
+    },
+    {
+      "id": "macaque",
+      "prefab": "hostile-wild-macaque",
+      "biome": "forest",
+      "hp": 80,
+      "scale": [
+        0.85,
+        1.1
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#AA8264",
+        "#776A58"
+      ],
+      "companions": [
+        "macaque",
+        "wolf"
+      ]
+    },
+    {
+      "id": "bear",
+      "prefab": "hostile-brown-bear",
+      "biome": "forest",
+      "hp": 230,
+      "scale": [
+        0.95,
+        1.28
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#97704D",
+        "#6C5140"
+      ],
+      "companions": [
+        "bear"
+      ]
+    },
+    {
+      "id": "stag",
+      "prefab": "mountain-stag",
+      "biome": "mountain",
+      "hp": 160,
+      "scale": [
+        0.94,
+        1.2
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#B58C61",
+        "#7C6752"
+      ],
+      "companions": [
+        "stag",
+        "takin"
+      ]
+    },
+    {
+      "id": "takin",
+      "prefab": "takin-beast",
+      "biome": "mountain",
+      "hp": 200,
+      "scale": [
+        0.95,
+        1.22
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#D0C2A1",
+        "#807566"
+      ],
+      "companions": [
+        "takin",
+        "stag"
+      ]
+    },
+    {
+      "id": "tiger",
+      "prefab": "tiger",
+      "biome": "ruin",
+      "hp": 260,
+      "scale": [
+        0.94,
+        1.2
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#D8C19B",
+        "#A87C58"
+      ],
+      "companions": [
+        "tiger"
+      ]
+    },
+    {
+      "id": "monitor",
+      "prefab": "giant-monitor-lizard",
+      "biome": "ruin",
+      "hp": 220,
+      "scale": [
+        0.92,
+        1.18
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#899576",
+        "#566F63"
+      ],
+      "companions": [
+        "monitor"
+      ]
+    },
+    {
+      "id": "eagle",
+      "prefab": "giant-mountain-eagle",
+      "biome": "mountain",
+      "hp": 150,
+      "scale": [
+        0.9,
+        1.18
+      ],
+      "tint": [
+        "#FFFFFF",
+        "#B0A087",
+        "#6B6257"
+      ],
+      "companions": [
+        "eagle"
+      ]
+    },
+    {
+      "id": "pale_howler",
+      "displayName": "Pale Howler",
+      "prefab": "hostile-forest-wolf",
+      "biome": "forest",
+      "hp": 240,
+      "scale": [
+        1.35,
+        1.52
+      ],
+      "tint": [
+        "#B8C6D8"
+      ],
+      "companions": [
+        "wolf",
+        "wolf"
+      ]
+    },
+    {
+      "id": "ironbrow",
+      "displayName": "Ironbrow",
+      "prefab": "wild-boar",
+      "biome": "meadow",
+      "hp": 260,
+      "scale": [
+        1.32,
+        1.5
+      ],
+      "tint": [
+        "#9FA9B5"
+      ],
+      "companions": [
+        "boar",
+        "boar"
+      ]
+    },
+    {
+      "id": "dusk_runner",
+      "displayName": "Dusk Runner",
+      "prefab": "hostile-red-fox",
+      "biome": "ruin",
+      "hp": 220,
+      "scale": [
+        1.25,
+        1.42
+      ],
+      "tint": [
+        "#73768E"
+      ],
+      "companions": [
+        "dusk_runner"
+      ]
+    },
+    {
+      "id": "rime_hunter",
+      "displayName": "Rime Hunter",
+      "prefab": "hostile-forest-wolf",
+      "biome": "mountain",
+      "hp": 250,
+      "scale": [
+        1.28,
+        1.46
+      ],
+      "tint": [
+        "#A9D7F2"
+      ],
+      "companions": [
+        "rime_hunter",
+        "wolf"
+      ]
+    },
+    {
+      "id": "gloam_titan",
+      "displayName": "Gloam Titan",
+      "prefab": "hostile-brown-bear",
+      "biome": "ruin",
+      "hp": 420,
+      "scale": [
+        1.4,
+        1.62
+      ],
+      "tint": [
+        "#8A789F"
+      ],
+      "companions": [
+        "gloam_titan"
+      ]
+    }
+  ],
+  "packs": [
+    {
+      "id": "MeadowEdge01",
+      "zone": "meadow",
+      "at": [
+        42,
+        34
+      ],
+      "members": [
+        "fox",
+        "fox",
+        "boar"
+      ],
+      "wander": 7
+    },
+    {
+      "id": "MeadowEdge02",
+      "zone": "meadow",
+      "at": [
+        -45,
+        50
+      ],
+      "members": [
+        "boar",
+        "boar",
+        "fox"
+      ],
+      "wander": 8
+    },
+    {
+      "id": "SouthMeadow01",
+      "zone": "meadow",
+      "at": [
+        115,
+        -72
+      ],
+      "members": [
+        "fox",
+        "boar",
+        "boar",
+        "fox"
+      ],
+      "wander": 9
+    },
+    {
+      "id": "EastMeadow01",
+      "zone": "meadow",
+      "at": [
+        -175,
+        95
+      ],
+      "members": [
+        "boar",
+        "boar",
+        "boar"
+      ],
+      "wander": 8
+    },
+    {
+      "id": "NorthMeadow01",
+      "zone": "meadow",
+      "at": [
+        210,
+        155
+      ],
+      "members": [
+        "fox",
+        "fox",
+        "boar",
+        "boar"
+      ],
+      "wander": 10
+    },
+    {
+      "id": "SouthMeadow02",
+      "zone": "meadow",
+      "at": [
+        -255,
+        -178
+      ],
+      "members": [
+        "fox",
+        "boar",
+        "fox"
+      ],
+      "wander": 8
+    },
+    {
+      "id": "ForestWest01",
+      "zone": "forest",
+      "at": [
+        -230,
+        260
+      ],
+      "members": [
+        "wolf",
+        "wolf",
+        "lynx"
+      ],
+      "wander": 12
+    },
+    {
+      "id": "ForestWest02",
+      "zone": "forest",
+      "at": [
+        -410,
+        110
+      ],
+      "members": [
+        "macaque",
+        "macaque",
+        "wolf"
+      ],
+      "wander": 10
+    },
+    {
+      "id": "ForestNorth01",
+      "zone": "forest",
+      "at": [
+        -135,
+        390
+      ],
+      "members": [
+        "wolf",
+        "wolf",
+        "bear"
+      ],
+      "wander": 13
+    },
+    {
+      "id": "ForestNorth02",
+      "zone": "forest",
+      "at": [
+        85,
+        315
+      ],
+      "members": [
+        "lynx",
+        "wolf",
+        "lynx"
+      ],
+      "wander": 11
+    },
+    {
+      "id": "ForestEast01",
+      "zone": "forest",
+      "at": [
+        260,
+        300
+      ],
+      "members": [
+        "macaque",
+        "macaque",
+        "lynx",
+        "wolf"
+      ],
+      "wander": 12
+    },
+    {
+      "id": "ForestSouth01",
+      "zone": "forest",
+      "at": [
+        255,
+        -260
+      ],
+      "members": [
+        "wolf",
+        "wolf",
+        "lynx"
+      ],
+      "wander": 13
+    },
+    {
+      "id": "ForestSouth02",
+      "zone": "forest",
+      "at": [
+        -360,
+        -330
+      ],
+      "members": [
+        "bear",
+        "wolf",
+        "wolf"
+      ],
+      "wander": 12
+    },
+    {
+      "id": "ForestWestSouth",
+      "zone": "forest",
+      "at": [
+        -430,
+        -105
+      ],
+      "members": [
+        "macaque",
+        "wolf",
+        "macaque"
+      ],
+      "wander": 11
+    },
+    {
+      "id": "RidgeWest01",
+      "zone": "mountain",
+      "at": [
+        -610,
+        5
+      ],
+      "members": [
+        "stag",
+        "takin",
+        "eagle"
+      ],
+      "wander": 16
+    },
+    {
+      "id": "RidgeNorth01",
+      "zone": "mountain",
+      "at": [
+        -40,
+        610
+      ],
+      "members": [
+        "takin",
+        "stag",
+        "eagle"
+      ],
+      "wander": 14
+    },
+    {
+      "id": "RidgeEast01",
+      "zone": "mountain",
+      "at": [
+        580,
+        240
+      ],
+      "members": [
+        "stag",
+        "eagle",
+        "takin"
+      ],
+      "wander": 15
+    },
+    {
+      "id": "RidgeSouth01",
+      "zone": "mountain",
+      "at": [
+        70,
+        -610
+      ],
+      "members": [
+        "takin",
+        "takin",
+        "eagle"
+      ],
+      "wander": 14
+    },
+    {
+      "id": "RuinEast01",
+      "zone": "ruin",
+      "at": [
+        455,
+        390
+      ],
+      "members": [
+        "tiger",
+        "tiger",
+        "monitor"
+      ],
+      "wander": 12
+    },
+    {
+      "id": "RuinSouthEast",
+      "zone": "ruin",
+      "at": [
+        430,
+        -470
+      ],
+      "members": [
+        "monitor",
+        "tiger"
+      ],
+      "wander": 10
+    },
+    {
+      "id": "WhisperingSpine",
+      "zone": "forest",
+      "at": [
+        150,
+        430
+      ],
+      "members": [
+        "pale_howler",
+        "wolf",
+        "wolf"
+      ],
+      "wander": 15
+    },
+    {
+      "id": "BlueglassPass",
+      "zone": "mountain",
+      "at": [
+        -350,
+        560
+      ],
+      "members": [
+        "rime_hunter",
+        "rime_hunter",
+        "takin"
+      ],
+      "wander": 16
+    },
+    {
+      "id": "HollowCanopy",
+      "zone": "ruin",
+      "at": [
+        590,
+        -80
+      ],
+      "members": [
+        "dusk_runner",
+        "gloam_titan"
+      ],
+      "wander": 14
+    },
+    {
+      "id": "OldMeadow",
+      "zone": "meadow",
+      "at": [
+        -330,
+        25
+      ],
+      "members": [
+        "ironbrow",
+        "boar",
+        "boar"
+      ],
+      "wander": 12
+    }
+  ]
+}

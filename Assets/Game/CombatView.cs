@@ -22,10 +22,12 @@ namespace Mater
         MaterialPropertyBlock tint;
         float hurt;
         int alive;
+        CampView raids;
 
-        public void Bind(IGameServer game, Transform actor, Camera camera, Material model)
+        public void Bind(IGameServer game, Transform actor, Camera camera, Material model, CampView camps = null)
         {
             if (state != null) state.Hit -= OnHit;
+            raids = camps;
             state = game;
             view = camera;
             state.Hit += OnHit;
@@ -35,6 +37,7 @@ namespace Mater
             damage = new int[alive];
             if (bodies != null) return;
 
+            if (raids) alive = 0;
             bodies = new Transform[alive];
             shells = new Renderer[alive];
             baseScales = new Vector3[alive];
@@ -68,6 +71,7 @@ namespace Mater
                 var burstObject = new GameObject("Hit spark");
                 burstObject.transform.SetParent(transform, false);
                 var burst = burstObject.AddComponent<ParticleSystem>();
+                burst.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = burst.main;
                 main.loop = false;
                 main.playOnAwake = false;
@@ -117,6 +121,7 @@ namespace Mater
             {
                 flashes[index] = .2f;
                 damage[index] = amount;
+                if (raids) return;
                 var enemy = state.Enemies[index];
                 hitBursts[index].transform.position = enemy.Position + Vector3.up * .8f;
                 hitBursts[index].Emit(12);
@@ -127,6 +132,8 @@ namespace Mater
         {
             hurt -= Time.deltaTime;
             alive = 0;
+            if (raids)
+                for(int i=0;i<flashes.Length;i++) flashes[i]=Mathf.Max(0,flashes[i]-Time.deltaTime);
             for (int i = 0; i < bodies.Length; i++)
             {
                 var enemy = state.Enemies[i];
@@ -187,34 +194,34 @@ namespace Mater
             float width = Screen.width / scale, height = Screen.height / scale;
             var label = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
             label.normal.textColor = Color.white;
-            for (int i = 0; i < bodies.Length; i++)
+            var title = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
+            for (int i = 0; i < state.Enemies.Count; i++)
             {
                 var enemy = state.Enemies[i];
-                if (!bodies[i].gameObject.activeSelf) continue;
-                var p = view.WorldToScreenPoint(enemy.Position + Vector3.up * 2.1f);
+                if (enemy.Health == 0 || (enemy.Position-state.Position).sqrMagnitude > 35*35) continue;
+                Vector3 point = enemy.Position + Vector3.up*2.1f;
+                if (raids && !raids.TryGetAnchor(enemy, out point)) continue;
+                var p = view.WorldToScreenPoint(point);
                 if (p.z <= 0) continue;
                 float x = p.x / scale, y = height - p.y / scale;
-                Box(x-25,y,50,6,Ink);
-                Box(x-24,y+1,48f*enemy.Health/Enemy.MaxHealth,4,enemy.Windup > 0 ? Gold : Red);
+                float half = enemy.Capacity > 100 ? 72 : 44;
+                Box(x-half,y,half*2,7,Ink);
+                Box(x-half+1,y+1,(half*2-2)*enemy.Health/enemy.Capacity,5,enemy.Windup > 0 ? Gold : Red);
+                if (raids)
+                {
+                    Box(x-68,y-20,136,20,Ink);
+                    GUI.Label(new Rect(x-68,y-20,136,20),CampView.Caption(enemy),title);
+                }
                 if (flashes[i] > 0)
-                    GUI.Label(new Rect(x-12,y-44+flashes[i]*60,60,24), damage[i].ToString(),label);
+                    GUI.Label(new Rect(x-12,y-56+flashes[i]*60,60,24), damage[i].ToString(),label);
             }
 
-            Box(16,16,288,72,Ink);
-            GUI.Label(new Rect(28,22,265,24), $"HP  {state.Health} / {LocalGameServer.MaxHealth}    Wrogowie  {alive}",label);
-            Box(28,49,264,8,Color.black);
-            Box(28,49,264f*state.Health/LocalGameServer.MaxHealth,8,hurt > 0 ? Red : Cyan);
-            Box(28,65,264*(1-state.DodgeCooldown/.85f),4,Gold);
-            if (state.Combo > 0 && state.Health > 0)
-                GUI.Label(new Rect(width/2-52,height*.68f,150,26), $"COMBO   {state.Combo} / 4",label);
             label.alignment = TextAnchor.MiddleCenter;
-            Box(0,height-38,width,38,Ink);
-            GUI.Label(new Rect(0,height-38,width,38),"Spacja / X   Atak       Shift / B   Unik       R / Start   Od nowa",label);
-            if (alive == 0 || state.Health == 0)
+            if ((!raids && alive == 0) || state.Health == 0)
             {
                 Box(0,height/2-35,width,70,Ink);
                 label.fontSize = 24;
-                GUI.Label(new Rect(0,height/2-35,width,70),alive == 0 ? "Arena oczyszczona" : "Porażka",label);
+                GUI.Label(new Rect(0,height/2-35,width,70),state.Health == 0 ? "Porażka • R / Start" : "Arena oczyszczona",label);
             }
             GUI.matrix = prior;
         }

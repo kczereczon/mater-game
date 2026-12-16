@@ -146773,6 +146773,9 @@ MonoBehaviour:
   - {fileID: 278666682}
   - {fileID: 323364088}
   enemyMaterial: {fileID: 2100000, guid: ff7b5b367a423409b86b73795e2db7b9, type: 2}
+  creaturePrefabs: []
+  wildlifeCatalog: {fileID: 4900000, guid: 8e6c9ce6f7bb149d4a55bf8af3585e55, type: 3}
+  autoCameraRotationSpeed: 20
 --- !u!4 &547259590
 Transform:
   m_ObjectHideFlags: 0

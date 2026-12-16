@@ -25,11 +25,16 @@ namespace Mater
         }
         public BoxCollider[] obstacles = new BoxCollider[0];
         IGameServer server;
+        WorldHud hud;
         CombatView combat;
+        CampView raids;
         WarriorMotion warrior;
         public Material enemyMaterial;
         public GameObject[] creaturePrefabs;
+        public TextAsset wildlifeCatalog;
         InputAction move;
+        [SerializeField, Min(0), Tooltip("Automatic camera turn in degrees per second at full sideways input. Set to 0 to disable.")]
+        float autoCameraRotationSpeed = 20f;
         float yaw;
         float pitch = 38;
         float distance = 10;
@@ -43,9 +48,13 @@ namespace Mater
             warrior = actor.GetComponentInChildren<WarriorMotion>();
             move = InputSystem.actions.FindAction("Player/Move", true);
             if (exploration)
+            {
                 orbit.y = pitch = 18;
+                raids = gameObject.AddComponent<CampView>();
+            }
             else
                 combat = gameObject.AddComponent<CombatView>();
+            hud = gameObject.AddComponent<WorldHud>();
             ResetFight();
             UpdateCamera();
         }
@@ -53,14 +62,22 @@ namespace Mater
         void ResetFight()
         {
             var bounds = System.Array.ConvertAll(obstacles, box => box.bounds);
-            server = landscape
+            var local = landscape
                 ? new LocalGameServer(false, bounds, Limit, 5, p => Ground(p).y >= waterLevel)
-                : new LocalGameServer(!exploration, bounds);
+                : new LocalGameServer(!exploration, bounds, runSpeed: 5);
+            server = local;
+            if (raids != null)
+            {
+                raids.Bind(local, view, Ground);
+                if (exploration && wildlifeCatalog)
+                    local.AddWildlife(WildlifePopulation.Build(wildlifeCatalog, Ground));
+            }
             if (combat != null)
             {
                 combat.creaturePrefabs = creaturePrefabs;
-                combat.Bind(server, actor, view, enemyMaterial);
+                combat.Bind(server, actor, view, enemyMaterial, raids);
             }
+            if (hud) hud.Bind(server, exploration);
             if (warrior != null) warrior.Bind(server);
             actor.SetPositionAndRotation(Ground(server.Position), Quaternion.identity);
         }
@@ -122,10 +139,19 @@ namespace Mater
         void Update()
         {
             var mouse = Mouse.current;
-            ReadCamera(mouse, Gamepad.current, Time.deltaTime);
-            var direction = RelativeMove(move.ReadValue<Vector2>(), yaw);
+            bool overHud = hud.HandlePointer();
+            ReadCamera(overHud ? null : mouse, Gamepad.current, Time.deltaTime);
+            var axes = move.ReadValue<Vector2>();
+            var look = Gamepad.current?.rightStick.ReadValue() ?? Vector2.zero;
+            if (!dragging && look.sqrMagnitude < .0001f && server.Health > 0 && !server.Dodging)
+            {
+                // Fold backward diagonals onto forward ones so reversing alone never turns the camera.
+                float turn = Mathf.Atan2(axes.x, Mathf.Abs(axes.y)) / (Mathf.PI * .5f);
+                orbit.x += turn * Mathf.Clamp01(axes.magnitude) * autoCameraRotationSpeed * Time.deltaTime;
+            }
+            var direction = RelativeMove(axes, yaw);
             Vector3? destination = null;
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && !dragging)
+            if (!overHud && mouse != null && mouse.leftButton.wasPressedThisFrame && !dragging)
             {
                 var ray = view.ScreenPointToRay(mouse.position.ReadValue());
                 if (landscape)
@@ -154,6 +180,7 @@ namespace Mater
                 warrior.Render(Vector3.Distance(actor.position, Ground(server.Position)) / Time.deltaTime, Time.deltaTime);
             actor.SetPositionAndRotation(Ground(server.Position), Quaternion.LookRotation(server.Facing));
             if (combat != null) combat.Render();
+            if (raids != null) raids.Render(Time.deltaTime);
             UpdateCamera();
         }
 

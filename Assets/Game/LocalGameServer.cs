@@ -18,7 +18,7 @@ namespace Mater
         }
     }
 
-    public sealed class Enemy
+    public sealed partial class Enemy
     {
         public const int MaxHealth = 100;
         public Vector3 Position { get; internal set; }
@@ -45,7 +45,7 @@ namespace Mater
         void Step(Intent input, float seconds);
     }
 
-    public sealed class LocalGameServer : IGameServer
+    public sealed partial class LocalGameServer : IGameServer
     {
         public const float DodgeDuration = .2f;
         public const float Limit = 19.5f;
@@ -62,7 +62,7 @@ namespace Mater
         public bool Guarding { get; private set; }
         public bool Dodging => dash > 0;
         public float DodgeCooldown { get; private set; }
-        public IReadOnlyList<Enemy> Enemies { get; }
+        public IReadOnlyList<Enemy> Enemies { get; private set; }
         public event System.Action<int,int> Hit;
         Vector3? target;
         float dash, elapsed;
@@ -121,24 +121,30 @@ namespace Mater
         // Resolve each axis separately so the player slides along static walls.
         Vector3 MovePlayer(Vector3 next)
         {
+            next = MoveOnGround(Position, next);
+            if (next == Position) target = null;
+            return next;
+        }
+
+        Vector3 MoveOnGround(Vector3 origin, Vector3 next)
+        {
             next = Bound(next);
             const float radius = .42f;
             foreach (var box in obstacles)
             {
                 var min = box.min - Vector3.one * radius;
                 var max = box.max + Vector3.one * radius;
-                if (Position.z > min.z && Position.z < max.z && next.x > min.x && next.x < max.x)
-                    next.x = Position.x <= min.x ? min.x : max.x;
+                if (origin.z > min.z && origin.z < max.z && next.x > min.x && next.x < max.x)
+                    next.x = origin.x <= min.x ? min.x : max.x;
                 if (next.x > min.x && next.x < max.x && next.z > min.z && next.z < max.z)
-                    next.z = Position.z <= min.z ? min.z : max.z;
+                    next.z = origin.z <= min.z ? min.z : max.z;
             }
             if (walkable != null && !walkable(next))
             {
-                var slide = new Vector3(next.x, 0, Position.z);
-                if (slide == Position || !walkable(slide)) slide = new Vector3(Position.x, 0, next.z);
-                next = walkable(slide) ? slide : Position;
+                var slide = new Vector3(next.x, 0, origin.z);
+                if (slide == origin || !walkable(slide)) slide = new Vector3(origin.x, 0, next.z);
+                next = walkable(slide) ? slide : origin;
             }
-            if (next == Position) target = null;
             return next;
         }
 
@@ -179,7 +185,8 @@ namespace Mater
             }
 
             for (int i = 0; i < Enemies.Count && Health > 0; i++)
-                if (Enemies[i].Health > 0) Chase(i, dt);
+                if (Enemies[i].Health > 0 && Enemies[i].Camp == null) Chase(i, dt);
+            if (Camps != null) TickCamps(dt);
             dash = Mathf.Max(0, dash - dt);
         }
 
@@ -193,7 +200,8 @@ namespace Mater
                     Vector3.Dot(Facing, offset.normalized) < Mathf.Cos(HalfAngle * Mathf.Deg2Rad)) continue;
                 int damage = Mathf.Min(enemy.Health, Damage[Combo - 1]);
                 enemy.Health -= damage;
-                if (Combo == 4 && enemy.Health > 0)
+                if (enemy.Camp != null) enemy.Flash = .13f;
+                if (Combo == 4 && enemy.Health > 0 && enemy.Camp == null)
                 {
                     enemy.knockback = Facing * 8.5f;
                     enemy.knockbackTime = .22f;
