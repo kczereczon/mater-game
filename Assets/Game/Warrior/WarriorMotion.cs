@@ -8,7 +8,7 @@ namespace Mater
     public sealed class WarriorMotion : MonoBehaviour
     {
         public AnimationClip[] clips;
-        enum Pose { Idle, Walk, Run, Combo1, Combo2, Combo3, Combo4, Dodge, Hit, Death }
+        enum Pose { Idle, Walk, Run, Combo1, Combo2, Combo3, Combo4, Dodge, Hit, Death, Guard }
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
         AnimationClipPlayable[] tracks;
@@ -52,16 +52,25 @@ namespace Mater
                 server.Dodging ? Pose.Dodge :
                 server.Combo > 0 ? Pose.Combo1 + (server.Combo - 1) :
                 hitTime > 0 ? Pose.Hit :
-                speed > 3 ? Pose.Run : speed > .05f ? Pose.Walk : Pose.Idle;
+                server.Guarding && clips.Length > (int)Pose.Guard ? Pose.Guard :
+                speed > (pose == Pose.Run ? 2.15f : 2.4f) ? Pose.Run : speed > .05f ? Pose.Walk : Pose.Idle;
             hitTime -= dt;
-            if (pose != next) elapsed = 0;
+            if (pose != next)
+            {
+                bool sameGaitCycle = (pose == Pose.Walk && next == Pose.Run) ||
+                                     (pose == Pose.Run && next == Pose.Walk);
+                elapsed = sameGaitCycle
+                    ? Mathf.Repeat(elapsed / clips[(int)pose].length, 1f) * clips[(int)next].length
+                    : 0;
+            }
             pose = next;
             int index = (int)pose;
             float length = clips[index].length;
-            float rate = pose == Pose.Run ? speed / 3.8f :
-                pose == Pose.Walk ? Mathf.Max(.35f, speed / 1.55f) : 1;
+            float rate = pose == Pose.Run ? speed / 5.4f :
+                pose == Pose.Walk ? Mathf.Max(.2f, speed / 1.24f) : 1;
             elapsed += dt * rate;
-            float time = pose <= Pose.Run ? elapsed % length :
+            float time = pose == Pose.Guard ? length * .5f :
+                pose <= Pose.Run ? elapsed % length :
                 pose == Pose.Dodge ? Mathf.Clamp01(elapsed / LocalGameServer.DodgeDuration) * length :
                 server.Combo > 0 && pose != Pose.Death ? server.Swing * length : Mathf.Min(elapsed, length);
             tracks[index].SetTime(time);

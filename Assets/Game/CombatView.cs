@@ -12,6 +12,9 @@ namespace Mater
         Camera view;
         Transform[] bodies;
         Renderer[] shells;
+        Vector3[] baseScales;
+        ParticleSystem[] hitBursts;
+        public GameObject[] creaturePrefabs;
         float[] flashes;
         int[] damage;
         LineRenderer arc;
@@ -34,23 +37,62 @@ namespace Mater
 
             bodies = new Transform[alive];
             shells = new Renderer[alive];
+            baseScales = new Vector3[alive];
+            hitBursts = new ParticleSystem[alive];
             tint = new MaterialPropertyBlock();
             glow = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
             for (int i = 0; i < alive; i++)
             {
-                var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                Destroy(body.GetComponent<Collider>());
-                body.name = $"Sentinel {i + 1}";
+                GameObject prefab = creaturePrefabs != null && creaturePrefabs.Length > 0
+                    ? creaturePrefabs[i % creaturePrefabs.Length] : null;
+                var body = prefab ? Instantiate(prefab, transform) : GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = $"Wild creature {i + 1}";
                 bodies[i] = body.transform;
-                bodies[i].SetParent(transform, false);
-                shells[i] = body.GetComponent<Renderer>();
-                shells[i].sharedMaterial = model;
-                var eye = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(eye.GetComponent<Collider>());
-                eye.transform.SetParent(bodies[i], false);
-                eye.transform.localPosition = new Vector3(0, .35f, .47f);
-                eye.transform.localScale = new Vector3(.65f, .15f, .1f);
-                eye.GetComponent<Renderer>().sharedMaterial = glow;
+                shells[i] = body.GetComponentInChildren<Renderer>();
+                if (!prefab)
+                {
+                    Destroy(body.GetComponent<Collider>());
+                    shells[i].sharedMaterial = model;
+                }
+                else
+                {
+                    foreach (var collider in body.GetComponentsInChildren<Collider>())
+                        Destroy(collider);
+                    body.transform.localScale = prefab.transform.localScale * 1.1f;
+                    var renderers = body.GetComponentsInChildren<Renderer>();
+                    var bounds = renderers[0].bounds;
+                    foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+                    body.transform.position -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                }
+                baseScales[i] = body.transform.localScale;
+                var burstObject = new GameObject("Hit spark");
+                burstObject.transform.SetParent(transform, false);
+                var burst = burstObject.AddComponent<ParticleSystem>();
+                var main = burst.main;
+                main.loop = false;
+                main.playOnAwake = false;
+                main.duration = .18f;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(.12f, .24f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 4.5f);
+                main.startSize = new ParticleSystem.MinMaxCurve(.07f, .16f);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f,.88f,.48f), Color.white);
+                main.maxParticles = 24;
+                var emission = burst.emission;
+                emission.enabled = false;
+                var shape = burst.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = .2f;
+                var color = burst.colorOverLifetime;
+                color.enabled = true;
+                var gradient = new Gradient();
+                gradient.SetKeys(
+                    new[]{new GradientColorKey(Color.white,0),new GradientColorKey(new Color(1,.48f,.12f),1)},
+                    new[]{new GradientAlphaKey(1,0),new GradientAlphaKey(0,1)});
+                color.color = gradient;
+                var particleRenderer = burst.GetComponent<ParticleSystemRenderer>();
+                particleRenderer.material = glow;
+                particleRenderer.renderMode = ParticleSystemRenderMode.Billboard;
+                hitBursts[i] = burst;
             }
 
             arc = new GameObject("Attack arc").AddComponent<LineRenderer>();
@@ -73,8 +115,11 @@ namespace Mater
             if (index < 0) hurt = .22f;
             else
             {
-                flashes[index] = .32f;
+                flashes[index] = .2f;
                 damage[index] = amount;
+                var enemy = state.Enemies[index];
+                hitBursts[index].transform.position = enemy.Position + Vector3.up * .8f;
+                hitBursts[index].Emit(12);
             }
         }
 
@@ -90,14 +135,25 @@ namespace Mater
                 if (!dead) alive++;
                 bodies[i].gameObject.SetActive(!dead || flashes[i] > 0);
                 if (!bodies[i].gameObject.activeSelf) continue;
-                float height = dead ? flashes[i] * 2.4f : enemy.Windup > 0 ? .59f : .76f;
-                bodies[i].localScale = new Vector3(.82f, height, .82f);
-                bodies[i].position = enemy.Position + Vector3.up * height;
+                float deadScale = dead ? Mathf.Max(.01f, flashes[i]) : 1f;
+                bodies[i].position = enemy.Position + Vector3.up * (dead ? .02f : 0);
+                bodies[i].localScale = baseScales[i] * deadScale;
                 var forward = state.Position - enemy.Position;
-                if (forward.sqrMagnitude > .001f) bodies[i].forward = forward;
-                tint.SetColor("_BaseColor", flashes[i] > .2f ? Color.white :
-                    enemy.Windup > 0 ? Gold : enemy.Alert ? Red : new Color(.47f,.24f,.55f));
-                shells[i].SetPropertyBlock(tint);
+                if (forward.sqrMagnitude > .001f)
+                {
+                    bodies[i].rotation = Quaternion.LookRotation(forward);
+                }
+                if (flashes[i] > .2f)
+                {
+                    float strength = flashes[i] / .2f;
+                    tint.SetColor("_BaseColor", Color.Lerp(Color.white, Color.clear, 1-strength));
+                    tint.SetColor("_Color", Color.Lerp(Color.white, Color.clear, 1-strength));
+                    foreach(var renderer in bodies[i].GetComponentsInChildren<Renderer>())
+                        renderer.SetPropertyBlock(tint);
+                }
+                else
+                    foreach(var renderer in bodies[i].GetComponentsInChildren<Renderer>())
+                        renderer.SetPropertyBlock(null);
             }
 
             arc.enabled = state.Health > 0 && (state.Dodging || state.Combo > 0 && state.Swing < .72f);
@@ -135,7 +191,7 @@ namespace Mater
             {
                 var enemy = state.Enemies[i];
                 if (!bodies[i].gameObject.activeSelf) continue;
-                var p = view.WorldToScreenPoint(enemy.Position + Vector3.up * 1.94f);
+                var p = view.WorldToScreenPoint(enemy.Position + Vector3.up * 2.1f);
                 if (p.z <= 0) continue;
                 float x = p.x / scale, y = height - p.y / scale;
                 Box(x-25,y,50,6,Ink);

@@ -28,6 +28,7 @@ namespace Mater
         CombatView combat;
         WarriorMotion warrior;
         public Material enemyMaterial;
+        public GameObject[] creaturePrefabs;
         InputAction move;
         float yaw;
         float pitch = 38;
@@ -55,7 +56,11 @@ namespace Mater
             server = landscape
                 ? new LocalGameServer(false, bounds, Limit, 5, p => Ground(p).y >= waterLevel)
                 : new LocalGameServer(!exploration, bounds);
-            if (combat != null) combat.Bind(server, actor, view, enemyMaterial);
+            if (combat != null)
+            {
+                combat.creaturePrefabs = creaturePrefabs;
+                combat.Bind(server, actor, view, enemyMaterial);
+            }
             if (warrior != null) warrior.Bind(server);
             actor.SetPositionAndRotation(Ground(server.Position), Quaternion.identity);
         }
@@ -141,9 +146,10 @@ namespace Mater
             if (keys?.rKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true)
                 ResetFight();
 
-            bool attack = !exploration && (keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true);
+            bool attack = (landscape || !exploration) && (keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true);
             bool dodge = keys?.leftShiftKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true;
-            server.Step(new Intent(direction, destination, attack, dodge), Time.deltaTime);
+            bool guard = (landscape || !exploration) && (keys?.qKey.isPressed == true || pad?.leftShoulder.isPressed == true);
+            server.Step(new Intent(direction, destination, attack, dodge, guard), Time.deltaTime);
             if (warrior != null && Time.deltaTime > 0)
                 warrior.Render(Vector3.Distance(actor.position, Ground(server.Position)) / Time.deltaTime, Time.deltaTime);
             actor.SetPositionAndRotation(Ground(server.Position), Quaternion.LookRotation(server.Facing));

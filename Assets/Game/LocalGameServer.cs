@@ -7,13 +7,14 @@ namespace Mater
     {
         public readonly Vector3 Move;
         public readonly Vector3? Destination;
-        public readonly bool Attack, Dodge;
-        public Intent(Vector3 move, Vector3? destination = null, bool attack = false, bool dodge = false)
+        public readonly bool Attack, Dodge, Guard;
+        public Intent(Vector3 move, Vector3? destination = null, bool attack = false, bool dodge = false, bool guard = false)
         {
             Move = move;
             Destination = destination;
             Attack = attack;
             Dodge = dodge;
+            Guard = guard;
         }
     }
 
@@ -25,6 +26,8 @@ namespace Mater
         public bool Alert { get; internal set; }
         public float Windup { get; internal set; }
         internal float cooldown;
+        internal Vector3 knockback;
+        internal float knockbackTime;
     }
 
     public interface IGameServer
@@ -35,6 +38,7 @@ namespace Mater
         int Combo { get; }
         float Swing { get; }
         bool Dodging { get; }
+        bool Guarding { get; }
         float DodgeCooldown { get; }
         IReadOnlyList<Enemy> Enemies { get; }
         event System.Action<int,int> Hit; // Target index (-1 for player), damage.
@@ -55,6 +59,7 @@ namespace Mater
         public int Health { get; private set; } = MaxHealth;
         public int Combo { get; private set; }
         public float Swing => Combo == 0 ? 0 : elapsed / Durations[Combo - 1];
+        public bool Guarding { get; private set; }
         public bool Dodging => dash > 0;
         public float DodgeCooldown { get; private set; }
         public IReadOnlyList<Enemy> Enemies { get; }
@@ -140,18 +145,19 @@ namespace Mater
         void Tick(Intent input, float dt)
         {
             DodgeCooldown = Mathf.Max(0, DodgeCooldown - dt);
+            Guarding = input.Guard && !Dodging && Combo == 0;
             if (Dodging)
                 Position = MovePlayer(Position + Facing * (16 * Mathf.Min(dt, dash)));
             else
             {
                 var move = target.HasValue ? target.Value - Position : input.Move;
                 if (Combo == 0 && move.sqrMagnitude > .0001f) Facing = move.normalized;
-                if (Combo == 0 && input.Attack)
+                if (Combo == 0 && !Guarding && input.Attack)
                 {
                     Combo = 1;
                     elapsed = 0;
                 }
-                float stride = (Combo > 0 ? 2f : runSpeed) * dt;
+                float stride = (Guarding ? 1.4f : Combo > 0 ? 2f : runSpeed) * dt;
                 Position = MovePlayer(Position + (target.HasValue ? Vector3.ClampMagnitude(move, stride)
                     : Vector3.ClampMagnitude(move, 1) * stride));
                 if (target.HasValue && Position == target.Value) target = null;
@@ -187,6 +193,11 @@ namespace Mater
                     Vector3.Dot(Facing, offset.normalized) < Mathf.Cos(HalfAngle * Mathf.Deg2Rad)) continue;
                 int damage = Mathf.Min(enemy.Health, Damage[Combo - 1]);
                 enemy.Health -= damage;
+                if (Combo == 4 && enemy.Health > 0)
+                {
+                    enemy.knockback = Facing * 8.5f;
+                    enemy.knockbackTime = .22f;
+                }
                 Hit?.Invoke(i, damage);
             }
         }
@@ -196,6 +207,14 @@ namespace Mater
             var enemy = Enemies[index];
             var delta = Position - enemy.Position;
             float distance = delta.magnitude;
+            if (enemy.knockbackTime > 0)
+            {
+                float push = Mathf.Min(dt, enemy.knockbackTime);
+                enemy.Position = Bound(enemy.Position + enemy.knockback * push);
+                enemy.knockbackTime -= push;
+                enemy.knockback *= Mathf.Exp(-8 * push);
+                return;
+            }
             enemy.Alert = distance < (enemy.Alert ? 11 : 7.5f);
             enemy.cooldown -= dt;
             if (enemy.Windup > 0)
@@ -203,6 +222,7 @@ namespace Mater
                 enemy.Windup -= dt;
                 if (enemy.Windup <= 0 && distance < 2 && !Dodging)
                 {
+                    if (Guarding && Vector3.Dot(Facing, -delta.normalized) > .5f) return;
                     int damage = Mathf.Min(Health, 5);
                     Health -= damage;
                     Hit?.Invoke(-1, damage);
