@@ -1,6 +1,5 @@
 {
   "dependencies": {
-    "com.tripo3d.unitybridge": "file:/Users/kczereczon/Downloads/Tripo3d_Unity_Bridge",
     "com.unity.ai.assistant": "2.23.0-pre.2",
     "com.unity.ai.inference": "2.6.1",
     "com.unity.collab-proxy": "2.15.0",
