@@ -25,6 +25,7 @@ jobs:
         with:
           version-file: ProjectSettings/ProjectVersion.txt
           build-targets: StandaloneWindows64
+          install-path: ${{ runner.temp }}/UnityEditors
           cache-installation: true
 
       - name: Activate Unity Personal license
