@@ -9,10 +9,13 @@ namespace Mater
     public sealed partial class Enemy
     {
         public CampBattle Camp;
-        public string MobId;
-        public int PrefabIndex;
+        public string MobId,Title;
+        public ElementalZone Zone;
+        internal bool Nocturnal, SpawnedTonight;
+        public string PrefabName;
         public Vector3 VisualScale=Vector3.one;
         public Color VisualTint=Color.white;
+        public int PackId;
         public Vector3 RoamCenter;
         public float RoamRadius;
         public float RoamTimer;
@@ -54,10 +57,16 @@ namespace Mater
         {
             var e=Units[index];
             e.Position=Center+Forward*depth+Vector3.Cross(Vector3.up,Forward)*side;
+            e.Level=e.Role switch
+            {
+                Raider.Chest=>0, Raider.Sword=>5, Raider.Archer=>6, Raider.Berserker=>8,
+                Raider.Shaman=>9, Raider.Guard=>11, Raider.Executioner=>14, Raider.Warlord=>18,
+                _=>1
+            };
             e.Capacity=e.Health=index switch { 0=>40, 4=>55, 5=>110, 6=>165, 7=>260, _=>65 };
             e.cooldown=.5f+index*.17f;
             e.sequence=0;
-            e.Flash=e.Burst=e.Windup=0;
+            e.StunRemaining=e.Flash=e.Burst=e.Windup=0;
         }
 
         public void Advance()
@@ -111,8 +120,9 @@ namespace Mater
                     alive=true;
                     e.Flash=Mathf.Max(0,e.Flash-dt);
                     e.Burst=Mathf.Max(0,e.Burst-dt);
-                    if(e.Role==Raider.Chest) continue;
-                    if((Position-camp.Center).sqrMagnitude>32*32)
+                    if(e.Role==Raider.Chest || e.TickStun(dt)) continue;
+                    e.Alert=(Position-camp.Center).sqrMagnitude<=32*32;
+                    if(!e.Alert)
                     {
                         e.Windup=0;
                         var home=camp.Center-camp.Forward*5;
@@ -162,44 +172,19 @@ namespace Mater
         }
 
 
-        void ChaseWildlife(Enemy e,float dt)
+        void Roam(Enemy e,float dt)
         {
-            var delta=Position-e.Position;
-            float distance=delta.magnitude;
-            e.Alert=distance<(e.Alert?13:8);
-            e.cooldown-=dt;
-            if(e.Windup>0)
+            e.RoamTimer-=dt;
+            if(e.RoamTimer<=0)
             {
-                e.Windup=Mathf.Max(0,e.Windup-dt);
-                if(e.Windup==0 && distance<2.2f && !Dodging)
-                {
-                    if(!(Guarding && Vector3.Dot(Facing,-delta.normalized)>.5f))
-                    { Health=Mathf.Max(0,Health-7); Hit?.Invoke(-1,7); }
-                }
-                return;
+                e.RoamTimer=Random.Range(2f,5f);
+                var offset=Random.insideUnitCircle*e.RoamRadius;
+                e.Aim=e.RoamCenter+new Vector3(offset.x,0,offset.y);
             }
-            if(e.Alert && distance<2f && e.cooldown<=0){e.Windup=.62f;e.cooldown=2.2f;return;}
-            Vector3 destination;
-            float speed;
-            if(e.Alert && distance>1.5f){destination=Position;speed=3.1f;}
-            else
-            {
-                e.RoamTimer-=dt;
-                if(e.RoamTimer<=0){e.RoamTimer=Random.Range(2f,5f);var a=Random.insideUnitCircle*e.RoamRadius;e.Aim=e.RoamCenter+new Vector3(a.x,0,a.y);}
-                destination=e.Aim;speed=1.15f;
-            }
-            if((destination-e.Position).sqrMagnitude>.16f)
-            {
-                var velocity=(destination-e.Position).normalized*speed;
-                foreach(var other in Enemies)
-                {
-                    if(other==e||other.Health<=0||other.MobId!=e.MobId)continue;
-                    var gap=e.Position-other.Position;
-                    if(gap.sqrMagnitude<1.8f)velocity+=gap.normalized*((1.35f-gap.magnitude)*3);
-                }
-                e.Position=MoveOnGround(e.Position,e.Position+velocity*dt);
-            }
+            if((e.Aim-e.Position).sqrMagnitude>.16f)
+                e.Position=MoveWild(e.Position,Vector3.MoveTowards(e.Position,e.Aim,1.15f*dt));
         }
+
         void Resolve(Enemy e)
         {
             e.Burst=.25f;

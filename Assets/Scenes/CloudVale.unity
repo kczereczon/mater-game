@@ -146447,6 +146447,7 @@ MonoBehaviour:
   exploration: 1
   landscape: {fileID: 1445569862}
   waterLevel: 18
+  startingLevel: 15
   obstacles:
   - {fileID: 31447227}
   - {fileID: 1560697691}
@@ -146776,6 +146777,7 @@ MonoBehaviour:
   creaturePrefabs: []
   wildlifeCatalog: {fileID: 4900000, guid: 8e6c9ce6f7bb149d4a55bf8af3585e55, type: 3}
   autoCameraRotationSpeed: 20
+  skillShakeStrength: 1
 --- !u!4 &547259590
 Transform:
   m_ObjectHideFlags: 0

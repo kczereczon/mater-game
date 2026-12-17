@@ -11,6 +11,8 @@ namespace Mater
         IGameServer state;
         Camera view;
         Transform[] bodies;
+        EnemyMotion[] motions;
+        EnemyFall[] fallen;
         Renderer[] shells;
         Vector3[] baseScales;
         ParticleSystem[] hitBursts;
@@ -35,9 +37,19 @@ namespace Mater
             alive = game.Enemies.Count;
             flashes = new float[alive];
             damage = new int[alive];
-            if (bodies != null) return;
+            fallen = new EnemyFall[alive];
+            if (bodies != null)
+            {
+                for(int i=0;i<bodies.Length;i++)
+                {
+                    bodies[i].rotation=Quaternion.identity;
+                    bodies[i].gameObject.SetActive(true);
+                }
+                return;
+            }
 
             if (raids) alive = 0;
+            motions = new EnemyMotion[alive];
             bodies = new Transform[alive];
             shells = new Renderer[alive];
             baseScales = new Vector3[alive];
@@ -48,9 +60,11 @@ namespace Mater
             {
                 GameObject prefab = creaturePrefabs != null && creaturePrefabs.Length > 0
                     ? creaturePrefabs[i % creaturePrefabs.Length] : null;
+                if (prefab) prefab = Resources.Load<GameObject>("WildlifeRig/" + prefab.name) ?? prefab;
                 var body = prefab ? Instantiate(prefab, transform) : GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 body.name = $"Wild creature {i + 1}";
                 bodies[i] = body.transform;
+                motions[i] = new EnemyMotion(body.transform, state.Enemies[i], prefab ? prefab.name : "");
                 shells[i] = body.GetComponentInChildren<Renderer>();
                 if (!prefab)
                 {
@@ -123,6 +137,7 @@ namespace Mater
                 damage[index] = amount;
                 if (raids) return;
                 var enemy = state.Enemies[index];
+                if(enemy.Health==0) fallen[index]=new EnemyFall(bodies[index],enemy);
                 hitBursts[index].transform.position = enemy.Position + Vector3.up * .8f;
                 hitBursts[index].Emit(12);
             }
@@ -138,18 +153,19 @@ namespace Mater
             {
                 var enemy = state.Enemies[i];
                 flashes[i] = Mathf.Max(0, flashes[i] - Time.deltaTime);
-                bool dead = enemy.Health == 0;
-                if (!dead) alive++;
-                bodies[i].gameObject.SetActive(!dead || flashes[i] > 0);
-                if (!bodies[i].gameObject.activeSelf) continue;
-                float deadScale = dead ? Mathf.Max(.01f, flashes[i]) : 1f;
-                bodies[i].position = enemy.Position + Vector3.up * (dead ? .02f : 0);
-                bodies[i].localScale = baseScales[i] * deadScale;
-                var forward = state.Position - enemy.Position;
-                if (forward.sqrMagnitude > .001f)
+                if(enemy.Health==0)
                 {
-                    bodies[i].rotation = Quaternion.LookRotation(forward);
+                    if(fallen[i]!=null && !fallen[i].Render())
+                    {
+                        bodies[i].gameObject.SetActive(false);
+                        fallen[i]=null;
+                    }
+                    continue;
                 }
+                alive++;
+                bodies[i].position=enemy.Position;
+                bodies[i].localScale=baseScales[i];
+                motions[i].Render(enemy, state.Position, Time.deltaTime);
                 if (flashes[i] > .2f)
                 {
                     float strength = flashes[i] / .2f;
@@ -194,7 +210,7 @@ namespace Mater
             float width = Screen.width / scale, height = Screen.height / scale;
             var label = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
             label.normal.textColor = Color.white;
-            var title = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 13 };
+            var title = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 14, fontStyle = FontStyle.Normal };
             for (int i = 0; i < state.Enemies.Count; i++)
             {
                 var enemy = state.Enemies[i];
@@ -211,6 +227,14 @@ namespace Mater
                 {
                     Box(x-68,y-20,136,20,Ink);
                     GUI.Label(new Rect(x-68,y-20,136,20),CampView.Caption(enemy),title);
+                }
+                if (!raids)
+                {
+                    var caption=$"Lv. {enemy.Level}  {WorldHud.EnemyName(enemy,i)}";
+                    title.normal.textColor=new Color(0,0,0,.84f);
+                    GUI.Label(new Rect(x-79,y-19,160,20),caption,title);
+                    title.normal.textColor=Gold;
+                    GUI.Label(new Rect(x-80,y-20,160,20),caption,title);
                 }
                 if (flashes[i] > 0)
                     GUI.Label(new Rect(x-12,y-56+flashes[i]*60,60,24), damage[i].ToString(),label);

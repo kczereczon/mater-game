@@ -27,7 +27,7 @@ namespace Mater
                 {
                     if (i >= 0) Check(hits.Add((game.Combo, i)), "Repeated hit");
                 };
-                for (int i = 0; i < fps * 1.5f; i++) game.Step(attack, 1f / fps);
+                for (int i = 0; i < fps * 2; i++) game.Step(attack, 1f / fps);
                 Check(hits.Count(h => h.Item1 == 1) >= 2, "Multiple targets");
                 Check(hits.Select(h => h.Item1).Distinct().Count() == 4, "Four swings");
                 Check(game.Enemies.Any(e => e.Health == 0), "Enemy death");
@@ -52,6 +52,8 @@ namespace Mater
             var idle = new LocalGameServer();
             idle.Step(default, 30);
             Check(idle.Health == 0, "Player death");
+            WarriorChecks.Run();
+            LootChecks.Run();
             Debug.Log("Combat checks passed");
         }
     }

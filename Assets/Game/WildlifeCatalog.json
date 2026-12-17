@@ -1,8 +1,16 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "spacing": 44,
+  "sizeMultiplier": 1.8,
+  "meadow": ["fox","boar","fox","stag"],
+  "forest": ["wolf","lynx","macaque","bear","wolf","boar"],
+  "outer": ["tiger","monitor","takin","stag","eagle","wolf"],
   "variants": [
     {
       "id": "fox",
+      "title": "Lis",
+      "level": 1,
+      "neutral": true,
       "prefab": "hostile-red-fox",
       "biome": "meadow",
       "hp": 70,
@@ -22,6 +30,9 @@
     },
     {
       "id": "boar",
+      "title": "Dzik",
+      "level": 3,
+      "neutral": true,
       "prefab": "wild-boar",
       "biome": "meadow",
       "hp": 110,
@@ -41,6 +52,9 @@
     },
     {
       "id": "wolf",
+      "title": "Wilk leśny",
+      "level": 4,
+      "neutral": false,
       "prefab": "hostile-forest-wolf",
       "biome": "forest",
       "hp": 105,
@@ -60,6 +74,9 @@
     },
     {
       "id": "lynx",
+      "title": "Ryś",
+      "level": 5,
+      "neutral": true,
       "prefab": "hostile-eurasian-lynx",
       "biome": "forest",
       "hp": 130,
@@ -79,6 +96,9 @@
     },
     {
       "id": "macaque",
+      "title": "Makak",
+      "level": 2,
+      "neutral": true,
       "prefab": "hostile-wild-macaque",
       "biome": "forest",
       "hp": 80,
@@ -98,6 +118,9 @@
     },
     {
       "id": "bear",
+      "title": "Niedźwiedź",
+      "level": 9,
+      "neutral": false,
       "prefab": "hostile-brown-bear",
       "biome": "forest",
       "hp": 230,
@@ -116,6 +139,9 @@
     },
     {
       "id": "stag",
+      "title": "Jeleń",
+      "level": 5,
+      "neutral": true,
       "prefab": "mountain-stag",
       "biome": "mountain",
       "hp": 160,
@@ -135,6 +161,9 @@
     },
     {
       "id": "takin",
+      "title": "Takin",
+      "level": 8,
+      "neutral": true,
       "prefab": "takin-beast",
       "biome": "mountain",
       "hp": 200,
@@ -154,6 +183,9 @@
     },
     {
       "id": "tiger",
+      "title": "Tygrys",
+      "level": 11,
+      "neutral": false,
       "prefab": "tiger",
       "biome": "ruin",
       "hp": 260,
@@ -172,6 +204,9 @@
     },
     {
       "id": "monitor",
+      "title": "Waran",
+      "level": 9,
+      "neutral": false,
       "prefab": "giant-monitor-lizard",
       "biome": "ruin",
       "hp": 220,
@@ -190,6 +225,9 @@
     },
     {
       "id": "eagle",
+      "title": "Orzeł",
+      "level": 7,
+      "neutral": false,
       "prefab": "giant-mountain-eagle",
       "biome": "mountain",
       "hp": 150,
@@ -208,6 +246,9 @@
     },
     {
       "id": "pale_howler",
+      "level": 12,
+      "element": "Light", "radius": 34, "title": "Świetlisty Wyjec",
+      "neutral": false,
       "displayName": "Pale Howler",
       "prefab": "hostile-forest-wolf",
       "biome": "forest",
@@ -226,6 +267,9 @@
     },
     {
       "id": "ironbrow",
+      "level": 12,
+      "element": "Earth", "radius": 29, "title": "Żelazny Łeb",
+      "neutral": false,
       "displayName": "Ironbrow",
       "prefab": "wild-boar",
       "biome": "meadow",
@@ -244,6 +288,9 @@
     },
     {
       "id": "dusk_runner",
+      "level": 10,
+      "element": "Shadow", "radius": 21, "title": "Zmierzchnik",
+      "neutral": false,
       "displayName": "Dusk Runner",
       "prefab": "hostile-red-fox",
       "biome": "ruin",
@@ -261,6 +308,9 @@
     },
     {
       "id": "rime_hunter",
+      "level": 13,
+      "element": "Ice", "radius": 32, "title": "Łowca Szronu",
+      "neutral": false,
       "displayName": "Rime Hunter",
       "prefab": "hostile-forest-wolf",
       "biome": "mountain",
@@ -279,6 +329,9 @@
     },
     {
       "id": "gloam_titan",
+      "level": 18,
+      "element": "Shadow", "radius": 42, "title": "Tytan Mroku",
+      "neutral": false,
       "displayName": "Gloam Titan",
       "prefab": "hostile-brown-bear",
       "biome": "ruin",
@@ -293,6 +346,37 @@
       "companions": [
         "gloam_titan"
       ]
+    },
+    {
+      "id": "night_prowler",
+      "level": 9,
+      "element": "Shadow", "radius": 15, "title": "Nocny tropiciel",
+      "prefab": "hostile-eurasian-lynx",
+      "neutral": false,
+      "nocturnal": true,
+      "biome": "forest",
+      "hp": 185,
+      "scale": [1.22, 1.36],
+      "tint": ["#8273BC"],
+      "companions": ["wolf"]
+    },
+    {
+      "id": "spring_stag",
+      "level": 7, "title": "Jeleń Źródeł", "element": "Water", "radius": 27,
+      "prefab": "mountain-stag", "neutral": true, "biome": "meadow",
+      "hp": 170, "scale": [1.32, 1.44], "tint": ["#78D9DD"], "companions": []
+    },
+    {
+      "id": "storm_wing",
+      "level": 8, "title": "Burzoskrzydły", "element": "Lightning", "radius": 24,
+      "prefab": "giant-mountain-eagle", "neutral": true, "biome": "meadow",
+      "hp": 180, "scale": [1.54, 1.68], "tint": ["#839CFF"], "companions": []
+    },
+    {
+      "id": "ember_tiger",
+      "level": 12, "title": "Tygrys Żaru", "element": "Fire", "radius": 32,
+      "prefab": "tiger", "neutral": false, "biome": "forest",
+      "hp": 245, "scale": [1.58, 1.74], "tint": ["#FF8854"], "companions": []
     }
   ],
   "packs": [
@@ -300,8 +384,8 @@
       "id": "MeadowEdge01",
       "zone": "meadow",
       "at": [
-        42,
-        34
+        0,
+        122
       ],
       "members": [
         "fox",
@@ -314,8 +398,8 @@
       "id": "MeadowEdge02",
       "zone": "meadow",
       "at": [
-        -45,
-        50
+        -122,
+        0
       ],
       "members": [
         "boar",
@@ -390,6 +474,7 @@
         260
       ],
       "members": [
+        "night_prowler",
         "wolf",
         "wolf",
         "lynx"
@@ -446,6 +531,7 @@
         300
       ],
       "members": [
+        "night_prowler",
         "macaque",
         "macaque",
         "lynx",
@@ -596,7 +682,7 @@
       "id": "BlueglassPass",
       "zone": "mountain",
       "at": [
-        -350,
+        -370,
         560
       ],
       "members": [
@@ -623,8 +709,8 @@
       "id": "OldMeadow",
       "zone": "meadow",
       "at": [
-        -330,
-        25
+        -360,
+        38
       ],
       "members": [
         "ironbrow",
@@ -632,6 +718,11 @@
         "boar"
       ],
       "wander": 12
-    }
+    },
+    {"id":"SpringBank","zone":"meadow","at":[136,142],"members":["spring_stag"],"wander":5},
+    {"id":"StormBank","zone":"meadow","at":[156,144],"members":["storm_wing"],"wander":6},
+    {"id":"CinderGrove","zone":"forest","at":[-355,48],"members":["ember_tiger"],"wander":6},
+    {"id":"EastGate","zone":"meadow","at":[122,0],"members":["fox","boar","fox"],"wander":7},
+    {"id":"SouthGate","zone":"meadow","at":[0,-122],"members":["boar","fox","boar"],"wander":7}
   ]
 }

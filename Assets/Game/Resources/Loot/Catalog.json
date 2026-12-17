@@ -1,0 +1,10 @@
+{
+  "goldChance": 0.85,
+  "itemChance": 0.25,
+  "items": [
+    { "id": "wild_hide", "name": "Surowa skóra", "description": "Gruby kawał skóry. Można z niego uszyć solidny pas.", "source": "wildlife" },
+    { "id": "wild_fang", "name": "Ostry kieł", "description": "Mały kieł o perłowym połysku. Myśliwi noszą go na szczęście.", "source": "wildlife" },
+    { "id": "bandit_token", "name": "Żeton bandyty", "description": "Miedziany krążek ze znakiem leśnej bandy.", "source": "bandit" },
+    { "id": "silk_thread", "name": "Jedwabna nić", "description": "Cienka, mocna nić ze szwu bandyckiej szarfy.", "source": "bandit" }
+  ]
+}

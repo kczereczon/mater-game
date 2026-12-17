@@ -12,7 +12,9 @@ namespace Mater
         public float waterLevel;
         float Limit => landscape ? landscape.terrainData.size.x * .5f - 1 : LocalGameServer.Limit;
 
-        Vector3 Ground(Vector3 point)
+        [Min(1)] public int startingLevel = 1;
+        WarriorEffects effects;
+        internal Vector3 Ground(Vector3 point)
         {
             if (landscape)
             {
@@ -26,8 +28,10 @@ namespace Mater
         public BoxCollider[] obstacles = new BoxCollider[0];
         IGameServer server;
         WorldHud hud;
+        LootCatalog loot;
         CombatView combat;
         CampView raids;
+        ValeWeather weather;
         WarriorMotion warrior;
         public Material enemyMaterial;
         public GameObject[] creaturePrefabs;
@@ -35,6 +39,9 @@ namespace Mater
         InputAction move;
         [SerializeField, Min(0), Tooltip("Automatic camera turn in degrees per second at full sideways input. Set to 0 to disable.")]
         float autoCameraRotationSpeed = 20f;
+        [SerializeField, Range(0, 2)] float skillShakeStrength = 1;
+        int shakenStrike;
+        float shakeStart, shakeDuration, shakeAngle;
         float yaw;
         float pitch = 38;
         float distance = 10;
@@ -51,10 +58,13 @@ namespace Mater
             {
                 orbit.y = pitch = 18;
                 raids = gameObject.AddComponent<CampView>();
+                if (landscape) weather = gameObject.AddComponent<ValeWeather>();
             }
             else
                 combat = gameObject.AddComponent<CombatView>();
             hud = gameObject.AddComponent<WorldHud>();
+            effects = gameObject.AddComponent<WarriorEffects>();
+            loot = LootCatalog.Load();
             ResetFight();
             UpdateCamera();
         }
@@ -63,14 +73,35 @@ namespace Mater
         {
             var bounds = System.Array.ConvertAll(obstacles, box => box.bounds);
             var local = landscape
-                ? new LocalGameServer(false, bounds, Limit, 5, p => Ground(p).y >= waterLevel)
-                : new LocalGameServer(!exploration, bounds, runSpeed: 5);
+                ? new LocalGameServer(false, bounds, Limit, 5, p => Ground(p).y >= waterLevel, startingLevel, loot)
+                : new LocalGameServer(!exploration, bounds, runSpeed: 5, playerLevel: startingLevel, loot: loot);
+            if (server != null) server.Hit -= ShakeOnHit;
             server = local;
+            server.Hit += ShakeOnHit;
+            shakenStrike = -1;
+            shakeDuration = 0;
+            effects.Bind(this,local);
+            if (weather) weather.Bind(local, view, actor, Ground);
             if (raids != null)
             {
                 raids.Bind(local, view, Ground);
                 if (exploration && wildlifeCatalog)
-                    local.AddWildlife(WildlifePopulation.Build(wildlifeCatalog, Ground));
+                {
+                    bool Allowed(Vector3 point)
+                    {
+                        foreach(var camp in local.Camps)
+                            if((point-camp.Center).sqrMagnitude<38*38) return false;
+                        foreach(var box in bounds)
+                            if(Mathf.Abs(point.x-box.center.x)<box.extents.x+1 &&
+                               Mathf.Abs(point.z-box.center.z)<box.extents.z+1) return false;
+                        if(!landscape) return true;
+                        var pos=point-landscape.transform.position;
+                        var data=landscape.terrainData;
+                        return Ground(point).y>waterLevel+.65f &&
+                            data.GetSteepness(pos.x/data.size.x,pos.z/data.size.z)<29;
+                    }
+                    local.AddWildlife(WildlifePopulation.Build(wildlifeCatalog,Allowed));
+                }
             }
             if (combat != null)
             {
@@ -151,7 +182,7 @@ namespace Mater
             }
             var direction = RelativeMove(axes, yaw);
             Vector3? destination = null;
-            if (!overHud && mouse != null && mouse.leftButton.wasPressedThisFrame && !dragging)
+            if (!overHud && mouse != null && mouse.leftButton.wasPressedThisFrame && !dragging && !hud.PickEnemy(mouse.position.ReadValue()))
             {
                 var ray = view.ScreenPointToRay(mouse.position.ReadValue());
                 if (landscape)
@@ -172,16 +203,41 @@ namespace Mater
             if (keys?.rKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true)
                 ResetFight();
 
-            bool attack = (landscape || !exploration) && (keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true);
-            bool dodge = keys?.leftShiftKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true;
+            bool attack = (landscape || !exploration) && (keys?.spaceKey.isPressed == true || pad?.buttonWest.isPressed == true && !pad.rightShoulder.isPressed);
+            bool dodge = keys?.leftShiftKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true && !pad.rightShoulder.isPressed;
             bool guard = (landscape || !exploration) && (keys?.qKey.isPressed == true || pad?.leftShoulder.isPressed == true);
-            server.Step(new Intent(direction, destination, attack, dodge, guard), Time.deltaTime);
+            var skill = landscape || !exploration ? hud.Requested : WarriorSkill.None;
+            server.Step(new Intent(direction, destination, attack, dodge, guard, skill, hud.Selected, hud.Pickup), Time.deltaTime);
+            if (skill != WarriorSkill.None) hud.ShowResult(server.LastCast);
             if (warrior != null && Time.deltaTime > 0)
                 warrior.Render(Vector3.Distance(actor.position, Ground(server.Position)) / Time.deltaTime, Time.deltaTime);
-            actor.SetPositionAndRotation(Ground(server.Position), Quaternion.LookRotation(server.Facing));
+            var rotation = Quaternion.LookRotation(server.Facing);
+            if (server.Casting == WarriorSkill.BladeWhirlwind)
+                rotation *= Quaternion.Euler(0, 360 * server.CastTime / WarriorAbility.PulseInterval, 0);
+            actor.SetPositionAndRotation(Ground(server.Position), rotation);
+            effects.Render(hud.Selected);
             if (combat != null) combat.Render();
             if (raids != null) raids.Render(Time.deltaTime);
             UpdateCamera();
+        }
+
+        void ShakeOnHit(int index, int damage)
+        {
+            if (index < 0 || damage <= 0 || shakenStrike == server.StrikeId) return;
+            switch (server.Casting)
+            {
+                case WarriorSkill.GroundSlam: shakeAngle = .84f; shakeDuration = .23f; break;
+                case WarriorSkill.HeavyStrike: shakeAngle = .48f; shakeDuration = .15f; break;
+                case WarriorSkill.BladeWhirlwind: shakeAngle = .26f; shakeDuration = .11f; break;
+                default: return;
+            }
+            shakenStrike = server.StrikeId;
+            shakeStart = Time.time;
+        }
+
+        void OnDestroy()
+        {
+            if (server != null) server.Hit -= ShakeOnHit;
         }
 
         void UpdateCamera()
@@ -192,6 +248,14 @@ namespace Mater
             float radius = distance;
             if (landscape && Physics.SphereCast(focus, .24f, back, out var hit, distance))
                 radius = Mathf.Max(.5f, hit.distance - .1f);
+            // Only perturb the rendered view. Orbit, movement and collision keep their original axes.
+            float age = Time.time - shakeStart;
+            if (age < shakeDuration && skillShakeStrength > 0)
+            {
+                float fade = 1 - age / shakeDuration;
+                float kick = skillShakeStrength * shakeAngle * fade * fade;
+                rotation *= Quaternion.Euler(kick * Mathf.Cos(age * 88), kick * .55f * Mathf.Sin(age * 113), 0);
+            }
             view.transform.SetPositionAndRotation(focus + back * radius, rotation);
         }
     }

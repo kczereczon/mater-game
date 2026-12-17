@@ -7,14 +7,15 @@ namespace Mater
     {
         sealed class Figure
         {
-            public Transform root, body, left, right, arm, arrow;
+            public Transform root, body, arrow;
             public LineRenderer outline, pulse;
             public ParticleSystem aura;
-            public float stride,variation;
-            public Vector3 last;
+            public EnemyMotion motion;
+            public float height;
         }
 
         readonly Dictionary<Enemy,Figure> figures=new();
+        readonly List<EnemyFall> fallen=new();
         readonly List<Enemy> expired=new();
         readonly List<CampBattle> camps=new();
         readonly Queue<ParticleSystem> sparks=new();
@@ -31,6 +32,8 @@ namespace Mater
             if(state!=null) state.Hit-=Impact;
             foreach(var figure in figures.Values) Destroy(figure.root.gameObject);
             figures.Clear();
+            foreach(var body in fallen) body.Remove();
+            fallen.Clear();
             camps.Clear();
             eye=cameraView;
             state=game;
@@ -53,6 +56,11 @@ namespace Mater
         {
             var target=index<0?null:state.Enemies[index];
             bool broken=target!=null && target.Role==Raider.Chest && target.Health==0;
+            if(target!=null && target.Health==0 && !broken && figures.Remove(target,out var figure))
+            {
+                if(figure.arrow) figure.arrow.gameObject.SetActive(false);
+                fallen.Add(new EnemyFall(figure.root,target,ground));
+            }
             var point=ground(target?.Position??state.Position);
             ParticleSystem fx;
             if(sparks.Count<4)
@@ -93,12 +101,6 @@ namespace Mater
             if(state!=null) state.Hit-=Impact;
         }
 
-        static GameObject WildPrefab(int index)
-        {
-            string[] names={"hostile-red-fox","wild-boar","hostile-forest-wolf","hostile-eurasian-lynx","hostile-wild-macaque","hostile-brown-bear","mountain-stag","takin-beast","tiger","giant-monitor-lizard","giant-mountain-eagle"};
-            return Resources.Load<GameObject>("Wildlife/"+names[Mathf.Clamp(index,0,names.Length-1)]);
-        }
-
         LineRenderer Ring(Transform root,string label)
         {
             var line=new GameObject(label).AddComponent<LineRenderer>();
@@ -113,19 +115,19 @@ namespace Mater
 
         Figure Create(Enemy e)
         {
-            var prefab=e.MobId==null?Resources.Load<GameObject>("Raid/"+e.Role):WildPrefab(e.PrefabIndex);
+            var prefab=e.MobId==null?Resources.Load<GameObject>("Raid/"+e.Role):Resources.Load<GameObject>("WildlifeRig/"+e.PrefabName);
+            if(!prefab) prefab=Resources.Load<GameObject>("Wildlife/"+e.PrefabName);
             if(!prefab) prefab=Resources.Load<GameObject>("Raid/Sword");
             var facing=e.Camp!=null?-e.Camp.Forward:state.Position-e.Position;
             if(facing.sqrMagnitude<.001f) facing=Vector3.forward;
             var root=Instantiate(prefab,ground(e.Position),
                 Quaternion.LookRotation(facing),transform).transform;
-            var f=new Figure {root=root,body=root.Find("Body"),left=root.Find("Body/LeftLeg"),
-                right=root.Find("Body/RightLeg"),arm=root.Find("Body/RightArm"),last=e.Position,
+            var f=new Figure {root=root,body=root.Find("Body"),
+                motion=new EnemyMotion(root,e,e.PrefabName),
                 outline=Ring(root,"Danger"),pulse=Ring(root,"Countdown")};
             if(e.MobId!=null)
             {
                 root.localScale=e.VisualScale;
-                f.variation=Random.Range(.94f,1.06f);
                 foreach(var renderer in root.GetComponentsInChildren<Renderer>())
                 {
                     var block=new MaterialPropertyBlock();
@@ -135,24 +137,27 @@ namespace Mater
                     renderer.SetPropertyBlock(block);
                 }
             }
-            if(e.MobId!=null && (e.MobId.Contains("alpha") || e.MobId.Contains("frost") || e.MobId.Contains("shadow")))
+            if(e.Zone!=null)
             {
                 f.aura=new GameObject("Elemental mist").AddComponent<ParticleSystem>();
                 f.aura.transform.SetParent(root,false);
                 var main=f.aura.main;
-                main.loop=true; main.startLifetime=2f; main.startSpeed=.18f;
-                main.startSize=new ParticleSystem.MinMaxCurve(.25f,.6f);
-                main.startColor=e.VisualTint; main.simulationSpace=ParticleSystemSimulationSpace.Local;
-                var emission=f.aura.emission; emission.rateOverTime=9;
+                main.loop=true; main.startLifetime=1.35f; main.startSpeed=.13f;
+                main.startSize=new ParticleSystem.MinMaxCurve(.13f,.34f);
+                var mist=e.VisualTint; mist.a=.24f; main.startColor=mist; main.simulationSpace=ParticleSystemSimulationSpace.Local;
+                var emission=f.aura.emission; emission.rateOverTime=5;
                 var shape=f.aura.shape; shape.shapeType=ParticleSystemShapeType.Sphere; shape.radius=.65f;
                 var rend=f.aura.GetComponent<ParticleSystemRenderer>();
-                rend.sharedMaterial=glow; rend.renderMode=ParticleSystemRenderMode.Billboard;
+                rend.sharedMaterial=TryGetComponent<ValeWeather>(out var sky)?sky.Mist:glow; rend.renderMode=ParticleSystemRenderMode.Billboard;
             }
             if(e.Role==Raider.Archer)
             {
                 f.arrow=Instantiate(Resources.Load<GameObject>("Raid/Arrow"),root).transform;
                 f.arrow.gameObject.SetActive(false);
             }
+            if(TryGetComponent<ValeWeather>(out var weather)) weather.Coat(root);
+            var skin=root.GetComponentInChildren<SkinnedMeshRenderer>();
+            f.height=skin ? skin.sharedMesh.bounds.max.y*skin.transform.lossyScale.y : 1.4f;
             return f;
         }
 
@@ -181,6 +186,12 @@ namespace Mater
 
         public void Render(float dt)
         {
+            for(int i=fallen.Count-1;i>=0;i--)
+            {
+                if(fallen[i].Render()) continue;
+                fallen[i].Remove();
+                fallen.RemoveAt(i);
+            }
             expired.Clear();
             foreach(var pair in figures)
                 if(pair.Key.Health<=0 || (pair.Key.Position-state.Position).sqrMagnitude>10000)
@@ -195,27 +206,15 @@ namespace Mater
                 if(e.Health<=0 || (e.Position-state.Position).sqrMagnitude>10000) continue;
                 if(!figures.TryGetValue(e,out var f)) figures[e]=f=Create(e);
                 f.root.position=ground(e.Position);
-                float recoil=Mathf.Sin(Mathf.PI*e.Flash/.13f);
-                if(f.body) f.body.localScale=Vector3.one*(1-.07f*recoil);
-                if(e.Role==Raider.Chest) continue;
-                if(e.MobId!=null)
+                if(e.Role==Raider.Chest)
                 {
-                    if(f.body) f.body.localRotation=Quaternion.Euler(0,0,Mathf.Sin(Time.time*5+e.Position.x)*2);
+                    f.body.localScale=Vector3.one*(1-.07f*Mathf.Sin(Mathf.PI*e.Flash/.13f));
                     continue;
                 }
-                var direction=(e.Windup>0 && e.Line?e.Aim:state.Position)-e.Position;
-                if(direction.sqrMagnitude>.001f)
-                    f.root.rotation=Quaternion.RotateTowards(f.root.rotation,Quaternion.LookRotation(direction),dt*540);
-                var distance=Vector3.Distance(e.Position,f.last);
-                f.last=e.Position;
-                f.stride+=distance*5;
-                float walk=distance>.0001f?Mathf.Sin(f.stride):0;
-                float cast=e.Windup>0?1-e.Windup/e.Duration:0;
+                f.motion.Render(e,state.Position,dt,ground);
+                if(e.MobId!=null) continue;
                 float strike=e.Burst/.25f;
-                f.left.localRotation=Quaternion.Euler(25*walk,0,0);
-                f.right.localRotation=Quaternion.Euler(-25*walk,0,0);
-                f.body.localRotation=Quaternion.Euler(14*strike-9*cast-10*recoil,0,0);
-                f.arm.localRotation=Quaternion.Euler(-12*walk-65*cast+32*strike,0,-66);
+                float cast=e.Windup>0?1-e.Windup/e.Duration:0;
                 f.outline.enabled=f.pulse.enabled=false;
                 if(f.arrow) f.arrow.gameObject.SetActive(false);
                 if(e.Windup<=0 && strike<=0) continue;
@@ -234,13 +233,14 @@ namespace Mater
             }
         }
 
-        public static string Caption(Enemy e) => e.Windup>0?Moves[(int)e.Skill]:Names[(int)e.Role];
+        public static string RoleName(Enemy e) => Names[(int)e.Role];
+        public static string Caption(Enemy e) => e.Windup>0?Moves[(int)e.Skill]:RoleName(e);
 
         public bool TryGetAnchor(Enemy e,out Vector3 point)
         {
             point=default;
             if(!figures.TryGetValue(e,out var f)) return false;
-            point=f.root.position+Vector3.up*(e.Role==Raider.Chest?1.4f:2.7f);
+            point=f.root.position+Vector3.up*(f.height+.14f);
             return true;
         }
 

@@ -49,7 +49,7 @@ EditorSettings:
   m_CacheServerV2Hosting: 0
   m_CacheServerV2Endpoint: 
   m_EnableEnlightenBakedGI: 0
-  m_ReferencedClipsExactNaming: 0
+  m_ReferencedClipsExactNaming: 1
   m_ForceAssetUnloadAndGCOnSceneLoad: 1
   m_HideBuildProfileClassicPlatforms: 1
   m_UseLegacyHierarchy: 0

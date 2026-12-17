@@ -15,9 +15,20 @@ namespace Mater
         IGameServer server;
         Pose pose;
         float elapsed, hitTime;
+        Transform chest, arm, elbow, hand, leftArm, leftElbow;
+
 
         void Awake()
         {
+            chest = transform.Find("Warrior/Hips/Chest");
+            if (chest)
+            {
+                arm = chest.Find("ArmR");
+                elbow = chest.Find("ArmR/ElbowR");
+                hand = chest.Find("ArmR/ElbowR/HandR");
+                leftArm = chest.Find("ArmL");
+                leftElbow = chest.Find("ArmL/ElbowL");
+            }
             graph = PlayableGraph.Create("Warrior");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Body", GetComponent<Animator>());
@@ -48,8 +59,13 @@ namespace Mater
 
         public void Render(float speed, float dt)
         {
+            var skill = server.Casting;
             Pose next = server.Health <= 0 ? Pose.Death :
                 server.Dodging ? Pose.Dodge :
+                skill == WarriorSkill.BattleFury ? Pose.Idle :
+                skill == WarriorSkill.HeavyStrike ? Pose.Combo3 :
+                skill == WarriorSkill.GroundSlam ? Pose.Combo4 :
+                skill == WarriorSkill.BladeWhirlwind ? Pose.Combo1 :
                 server.Combo > 0 ? Pose.Combo1 + (server.Combo - 1) :
                 hitTime > 0 ? Pose.Hit :
                 server.Guarding && clips.Length > (int)Pose.Guard ? Pose.Guard :
@@ -73,6 +89,19 @@ namespace Mater
                 pose <= Pose.Run ? elapsed % length :
                 pose == Pose.Dodge ? Mathf.Clamp01(elapsed / LocalGameServer.DodgeDuration) * length :
                 server.Combo > 0 && pose != Pose.Death ? server.Swing * length : Mathf.Min(elapsed, length);
+            // Retiming keeps the contact pose on the server pulse.
+            float windup = 0;
+            if (skill != WarriorSkill.None && skill != WarriorSkill.BattleFury && pose != Pose.Death)
+            {
+                var spec = WarriorAbility.Get(skill);
+                bool spin = skill == WarriorSkill.BladeWhirlwind;
+                float duration = spin ? WarriorAbility.PulseInterval : spec.Duration;
+                float phase = spin ? server.CastTime % duration : server.CastTime;
+                float progress = phase < spec.Impact ? .36f * phase / spec.Impact :
+                    Mathf.Lerp(.36f, 1, (phase - spec.Impact) / (duration - spec.Impact));
+                time = length * progress;
+                windup = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / spec.Impact));
+            }
             tracks[index].SetTime(time);
             float blend = 1 - Mathf.Exp(-dt * (pose <= Pose.Run ? 19 : 52));
             float total = 0;
@@ -85,6 +114,41 @@ namespace Mater
             }
             mixer.SetInputWeight(index, 1 - total);
             graph.Evaluate(0);
+            if (!chest || !arm || server.Health <= 0) return;
+            if (skill == WarriorSkill.GroundSlam)
+            {
+                float slam = Mathf.Sin(Mathf.PI * Mathf.Clamp01((server.CastTime - .19f) / .31f));
+                chest.Rotate(24 * slam - 14 * windup, 0, 0, Space.Self);
+                arm.Rotate(0, 0, -56 * windup, Space.Self);
+            }
+            else if (skill == WarriorSkill.HeavyStrike)
+                chest.Rotate(0, -26 * windup, 0, Space.Self);
+            else if (skill == WarriorSkill.BattleFury)
+                CastFury();
+        }
+
+        void CastFury()
+        {
+            var spec = WarriorAbility.Get(WarriorSkill.BattleFury);
+            float time = server.CastTime;
+            float lift = Mathf.SmoothStep(0, 1, time / spec.Impact);
+            float release = Mathf.SmoothStep(0, 1, (time - spec.Impact) / (spec.Duration - spec.Impact));
+            float weight = lift * (1 - release);
+            var forward = server.Facing;
+            var right = Vector3.Cross(Vector3.up, forward);
+            // Brace, raise the sword on the aura pulse and settle back into idle.
+            float brace = Mathf.Sin(Mathf.PI * Mathf.Clamp01(time / spec.Impact));
+            chest.rotation = Quaternion.AngleAxis(18 * brace - 12 * weight, right) * chest.rotation;
+            AimBone(arm, elbow, right * .65f + Vector3.up + forward * .35f, weight);
+            AimBone(elbow, hand, Vector3.up + forward * .45f, weight);
+            AimBone(leftArm, leftElbow, -right - Vector3.up * .45f - forward * .2f, weight);
+        }
+
+        static void AimBone(Transform bone, Transform tip, Vector3 direction, float weight)
+        {
+            if (!bone || !tip) return;
+            var turn = Quaternion.FromToRotation(tip.position - bone.position, direction);
+            bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, weight) * bone.rotation;
         }
 
         void OnDestroy()
