@@ -1,0 +1,66 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  unity:
+    name: Unity Windows x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Build Windows player
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: 6000.7.0f1
+          targetPlatform: StandaloneWindows64
+          buildName: Mater
+          buildsPath: build
+
+      - name: Upload Windows player
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mater-Windows-x64
+          path: build/StandaloneWindows64
+          if-no-files-found: error
+          retention-days: 14
+
+  rust-server:
+    name: Rust server Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build server
+        run: cargo build --manifest-path server/Cargo.toml --release --locked
+
+      - name: Package server
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/server | Out-Null
+          Copy-Item server/target/release/mater-server.exe build/server/
+          Copy-Item server/README.md build/server/
+
+      - name: Upload Windows server
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mater-Server-Windows-x64
+          path: build/server
+          if-no-files-found: error
+          retention-days: 14
