@@ -54,6 +54,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Mater-Windows-x64
-          path: build/Windows/Mater.exe
+          path: build/Windows
           if-no-files-found: error
           retention-days: 14
