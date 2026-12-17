@@ -12,29 +12,48 @@ permissions:
 jobs:
   unity:
     name: Unity Windows x64
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Build Windows player
-        uses: game-ci/unity-builder@v4
+      - name: Install Unity Editor
+        uses: RageAgainstThePixel/unity-setup@v3
+        id: unity-setup
+        with:
+          version-file: ProjectSettings/ProjectVersion.txt
+          build-targets: StandaloneWindows64
+          cache-installation: true
+
+      - name: Activate Unity Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v3
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 6000.7.0f1
-          targetPlatform: StandaloneWindows64
-          buildName: Mater
-          buildsPath: build
+          license: Personal
+          username: ${{ secrets.UNITY_EMAIL }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Build Windows player
+        shell: pwsh
+        env:
+          UNITY_EDITOR_PATH: ${{ steps.unity-setup.outputs.unity-editor-path }}
+        run: |
+          $unityArgs = @(
+            "-batchmode", "-nographics", "-quit",
+            "-projectPath", "$env:GITHUB_WORKSPACE",
+            "-executeMethod", "Mater.Editor.WindowsBuild.Perform",
+            "-logFile", "-"
+          )
+          & "$env:UNITY_EDITOR_PATH" @unityArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Windows player
         uses: actions/upload-artifact@v4
         with:
           name: Mater-Windows-x64
-          path: build/StandaloneWindows64
+          path: build/Windows/Mater.exe
           if-no-files-found: error
           retention-days: 14
